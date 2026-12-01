@@ -110,6 +110,18 @@ class ServiceEmpruntTest {
         assertEquals(LocalDate.of(2026, 12, 15), emprunt.dateRetourPrevue());
     }
 
+    @Test
+    void nombre_emprunts_ne_compte_pas_ceux_d_un_autre_adherent() {
+        Adherent autre = new Adherent("A-0051", "Paul Durand", Categorie.ADULTE);
+        service.emprunter(adulte, livre("L-0401"));
+        service.emprunter(autre, livre("L-0402"));
+        service.emprunter(autre, livre("L-0403"));
+
+        assertEquals(1, repository.nombreEmpruntsEnCours(adulte.numero()));
+        assertEquals(2, repository.nombreEmpruntsEnCours(autre.numero()));
+        assertEquals(0, repository.nombreEmpruntsEnCours("A-9999"));
+    }
+
     private static Clock horlogeAu(LocalDate jour) {
         return Clock.fixed(jour.atStartOfDay(PARIS).toInstant(), PARIS);
     }
