@@ -54,6 +54,8 @@ class EmpruntRepositoryJdbcIT {
         assertEquals(0, repository.nombreEmpruntsEnCours("A-9999"));
     }
 
+
+
     private Emprunt empruntDe(String code) {
         Document livre = new Document(code, "Livre " + code, TypeDocument.LIVRE);
         return new Emprunt(adulte, livre, LocalDate.of(2026, 6, 2), LocalDate.of(2026, 6, 23));
