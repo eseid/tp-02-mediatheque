@@ -34,10 +34,10 @@ public class CalculateurPenalites {
     }
 
     /**
-     * Nombre de jours de retard, jour du retour inclus.
+     * Nombre de jours écoulés depuis la date de retour prévue.
      */
     static long joursDeRetard(Emprunt emprunt, LocalDate dateRetour) {
-        return ChronoUnit.DAYS.between(emprunt.dateRetourPrevue(), dateRetour) + 1;
+        return ChronoUnit.DAYS.between(emprunt.dateRetourPrevue(), dateRetour);
     }
 
     private BigDecimal plafonner(BigDecimal montant) {
