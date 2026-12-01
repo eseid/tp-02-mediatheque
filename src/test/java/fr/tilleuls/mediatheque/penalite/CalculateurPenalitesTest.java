@@ -6,13 +6,15 @@ import fr.tilleuls.mediatheque.model.Document;
 import fr.tilleuls.mediatheque.model.Emprunt;
 import fr.tilleuls.mediatheque.model.TypeDocument;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class CalculateurPenalitesTest {
 
@@ -20,7 +22,8 @@ class CalculateurPenalitesTest {
 
     private final GrilleTarifaire grille = new GrilleTarifaire(
             Map.of(TypeDocument.LIVRE, new BigDecimal("0.20"),
-                   TypeDocument.DVD, new BigDecimal("0.30")),
+                   TypeDocument.BD, new BigDecimal("0.20"),
+                   TypeDocument.DVD, new BigDecimal("0.50")),
             new BigDecimal("5.00"),
             3);
 
@@ -44,20 +47,57 @@ class CalculateurPenalitesTest {
                 calculateur.calculer(empruntDe(TypeDocument.LIVRE), RETOUR_PREVU.minusDays(4)));
     }
 
-    @Test
-    void un_retard_au_dela_de_la_tolerance_est_facture() {
-        BigDecimal montant = calculateur.calculer(empruntDe(TypeDocument.LIVRE), RETOUR_PREVU.plusDays(6));
+    @ParameterizedTest
+    @ValueSource(ints = {0, 1, 2, 3})
+    void aucun_facture_dans_la_tolerance(int joursDeRetard) {
+        assertEquals(new BigDecimal("0.00"),
+                calculateur.calculer(empruntDe(TypeDocument.LIVRE), RETOUR_PREVU.plusDays(joursDeRetard)));
+    }
 
-        assertTrue(montant.signum() > 0);
+    @ParameterizedTest
+    @CsvSource({
+            "4, 0.20",
+            "5, 0.40",
+            "6, 0.60"
+    })
+    void seuls_les_jours_apres_la_tolerance_sont_factures(int joursDeRetard, String montantAttendu) {
+        assertEquals(new BigDecimal(montantAttendu),
+                calculateur.calculer(empruntDe(TypeDocument.LIVRE), RETOUR_PREVU.plusDays(joursDeRetard)));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "LIVRE, 0.20",
+            "BD, 0.20",
+            "DVD, 0.50"
+    })
+    void applique_le_tarif_journalier_de_chaque_type(String typeNom, String montantAttendu) {
+        TypeDocument type = TypeDocument.valueOf(typeNom);
+
+        assertEquals(new BigDecimal(montantAttendu),
+                calculateur.calculer(empruntDe(type), RETOUR_PREVU.plusDays(4)));
+    }
+
+    @Test
+    void un_etudiant_paie_les_memes_penalites_qu_un_adulte() {
+        Adherent etudiant = new Adherent("E-0008", "Luc Martin", Categorie.ETUDIANT);
+        Document livre = new Document("L-0001", "Le Petit Prince", TypeDocument.LIVRE);
+        Emprunt emprunt = new Emprunt(etudiant, livre, RETOUR_PREVU.minusDays(21), RETOUR_PREVU);
+
+        assertEquals(new BigDecimal("0.40"), calculateur.calculer(emprunt, RETOUR_PREVU.plusDays(5)));
     }
 
     @Test
     void un_enfant_ne_paie_jamais_de_penalite() {
         Adherent enfant = new Adherent("E-0007", "Léo Martin", Categorie.ENFANT);
-        Document livre = new Document("L-0001", "Le Petit Prince", TypeDocument.LIVRE);
-        Emprunt emprunt = new Emprunt(enfant, livre, RETOUR_PREVU.minusDays(21), RETOUR_PREVU);
 
-        assertEquals(new BigDecimal("0.00"), calculateur.calculer(emprunt, RETOUR_PREVU.plusDays(20)));
+        for (TypeDocument type : TypeDocument.values()) {
+            Document document = new Document("D-0001", "Un document", type);
+            Emprunt emprunt = new Emprunt(enfant, document, RETOUR_PREVU.minusDays(type.dureeEmpruntJours()), RETOUR_PREVU);
+
+            assertEquals(new BigDecimal("0.00"),
+                    calculateur.calculer(emprunt, RETOUR_PREVU.plusDays(60)));
+        }
     }
 
     @Test
